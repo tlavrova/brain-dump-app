@@ -59,9 +59,12 @@ async def list_items(
     db: DbDep,
     status: items.Status = "open",
     before: datetime | None = None,
+    before_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[ItemOut]:
-    found = await items.list_items(db, user, status=status, before=before, limit=limit)
+    found = await items.list_items(
+        db, user, status=status, before=before, before_id=before_id, limit=limit
+    )
     return [ItemOut.model_validate(i) for i in found]
 
 

@@ -132,4 +132,22 @@ describe('Capture and Inbox', () => {
     expect(await screen.findByText('Your inbox is empty')).toBeInTheDocument()
     expect(state.items).toHaveLength(0)
   })
+
+  it('"Show more" loads the next 50, continuing after the last item shown', async () => {
+    const items = Array.from({ length: 55 }, (_, n) =>
+      makeItem(`thought ${n}`, { created_at: '2026-12-03T09:00:00Z' }),
+    )
+    const { state } = fakeApi({ items })
+    renderAt('/')
+    await screen.findByText('thought 49')
+    expect(screen.queryByText('thought 50')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(await screen.findByText('thought 54')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(55)
+    const next = state.calls.filter((c) => c.url.startsWith('/api/items?')).pop()!
+    expect(next.url).toContain('before=2026-12-03T09%3A00%3A00Z')
+    expect(next.url).toContain('before_id=seed-thought-49')
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+  })
 })

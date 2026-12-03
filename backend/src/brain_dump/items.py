@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from brain_dump.db import utcnow
@@ -47,11 +47,23 @@ async def list_items(
     user: User,
     status: Status = "open",
     before: datetime | None = None,
+    before_id: uuid.UUID | None = None,
     limit: int = 50,
 ) -> list[Item]:
-    """Newest first. Pass the last item's created_at as `before` for the next page."""
+    """Newest first. For the next page pass the last item's created_at and id.
+
+    Paging on (created_at, id), not created_at alone, so two items saved in the same
+    microsecond are never skipped at a page boundary.
+    """
     query = select(Item).where(Item.user_id == user.id, Item.status == status)
-    if before is not None:
+    if before is not None and before_id is not None:
+        query = query.where(
+            or_(
+                Item.created_at < before,
+                and_(Item.created_at == before, Item.id < before_id),
+            )
+        )
+    elif before is not None:
         query = query.where(Item.created_at < before)
     query = query.order_by(Item.created_at.desc(), Item.id.desc()).limit(limit)
     return list((await db.scalars(query)).all())
@@ -82,9 +94,23 @@ async def update_item(
 
 
 async def delete_item(db: AsyncSession, user: User, item_id: uuid.UUID) -> bool:
+    """Delete the item, and its capture once no other item comes from it.
+
+    Otherwise the text as typed would stay in the database after the user deleted it.
+    """
     item = await get_item(db, user, item_id)
     if item is None:
         return False
+    capture_id = item.capture_id
     await db.delete(item)
+    await db.flush()
+    if capture_id is not None:
+        others = await db.scalar(
+            select(func.count()).select_from(Item).where(Item.capture_id == capture_id)
+        )
+        if not others:
+            await db.execute(
+                delete(Capture).where(Capture.id == capture_id, Capture.user_id == user.id)
+            )
     await db.commit()
     return True

@@ -45,7 +45,11 @@ export function fakeApi({ signedIn = true, items = [] as Item[] } = {}) {
     }
     if (path === '/api/items' && method === 'GET') {
       const status = url.searchParams.get('status') ?? 'open'
-      return json(state.items.filter((i) => i.status === status))
+      const limit = Number(url.searchParams.get('limit') ?? 50)
+      let list = state.items.filter((i) => i.status === status)
+      const after = url.searchParams.get('before_id')
+      if (after) list = list.slice(list.findIndex((i) => i.id === after) + 1)
+      return json(list.slice(0, limit))
     }
     const match = path.match(/^\/api\/items\/(.+)$/)
     const item = match && state.items.find((i) => i.id === match[1])

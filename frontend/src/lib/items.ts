@@ -20,7 +20,9 @@ export type Item = {
 }
 
 const PAGE = 50
-type Pages = InfiniteData<Item[], string | null>
+/** Where the next page starts: just after this item (time and id, so ties are never skipped). */
+type Cursor = { before: string; before_id: string } | null
+type Pages = InfiniteData<Item[], Cursor>
 
 export const itemsKey = (status?: ItemStatus) => (status ? ['items', status] : ['items'])
 
@@ -29,12 +31,14 @@ export function useItems(status: ItemStatus) {
   return useInfiniteQuery({
     queryKey: itemsKey(status),
     queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ status, limit: String(PAGE) })
-      if (pageParam) params.set('before', pageParam)
+      const params = new URLSearchParams({ status, limit: String(PAGE), ...pageParam })
       return api<Item[]>(`/items?${params}`)
     },
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => (last.length === PAGE ? last[last.length - 1]!.created_at : null),
+    initialPageParam: null as Cursor,
+    getNextPageParam: (last): Cursor => {
+      const end = last[last.length - 1]
+      return last.length === PAGE && end ? { before: end.created_at, before_id: end.id } : null
+    },
   })
 }
 
