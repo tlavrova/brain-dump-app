@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useMe, useSignOut } from '../lib/auth'
 import { Logo } from './Logo'
 import { sections } from './sections'
@@ -11,6 +11,9 @@ import { sections } from './sections'
 export function AppShell() {
   const { data: me } = useMe()
   const signOut = useSignOut()
+  const navigate = useNavigate()
+  const handleSignOut = () =>
+    signOut.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
@@ -41,7 +44,7 @@ export function AppShell() {
           </p>
           <button
             type="button"
-            onClick={() => signOut.mutate()}
+            onClick={handleSignOut}
             className="mt-2 inline-flex h-9 items-center gap-2 rounded-lg text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
           >
             <LogOut className="size-4" aria-hidden="true" />
@@ -56,7 +59,7 @@ export function AppShell() {
             <Logo />
             <button
               type="button"
-              onClick={() => signOut.mutate()}
+              onClick={handleSignOut}
               aria-label="Sign out"
               className="-mr-2 inline-flex size-11 items-center justify-center rounded-full text-zinc-500 active:bg-zinc-200/70 dark:text-zinc-400 dark:active:bg-ink-800"
             >

@@ -32,8 +32,11 @@ export function useSignOut() {
   return useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
     onSuccess: () => {
-      qc.clear()
+      // Not qc.clear(): that detaches the components already watching "me", so the page
+      // would never learn that the user signed out. Set "me" to null instead, and drop
+      // everything else that belonged to the user.
       qc.setQueryData(meKey, null)
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] })
     },
   })
 }

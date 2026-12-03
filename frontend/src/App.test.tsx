@@ -56,4 +56,22 @@ describe('App', () => {
     // Both navs exist (sidebar for desktop, tab bar for phones); CSS shows one.
     expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(2)
   })
+
+  it('signs out and goes back to sign in', async () => {
+    let signedIn = true
+    const fetch = mockApi((url) => {
+      if (url === '/api/auth/logout') {
+        signedIn = false
+        return new Response(null, { status: 204 })
+      }
+      return signedIn ? json({ id: '1', email: 'me@example.com', timezone: 'UTC' }) : json({}, 401)
+    })
+    renderAt('/')
+    await screen.findByRole('heading', { name: 'Inbox' })
+    // Two buttons: sidebar (desktop) and top bar (phone). Both must work.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]!)
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(fetch.mock.calls.some(([u]) => u === '/api/auth/logout')).toBe(true)
+  })
 })
