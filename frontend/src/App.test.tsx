@@ -57,7 +57,10 @@ describe('App', () => {
     expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(2)
   })
 
-  it('signs out and goes back to sign in', async () => {
+  it.each([
+    ['sidebar (desktop)', 0],
+    ['top bar (phone)', 1],
+  ])('signs out from the %s and goes back to sign in', async (_where, index) => {
     let signedIn = true
     const fetch = mockApi((url) => {
       if (url === '/api/auth/logout') {
@@ -68,8 +71,7 @@ describe('App', () => {
     })
     renderAt('/')
     await screen.findByRole('heading', { name: 'Inbox' })
-    // Two buttons: sidebar (desktop) and top bar (phone). Both must work.
-    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]!)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[index]!)
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(fetch.mock.calls.some(([u]) => u === '/api/auth/logout')).toBe(true)

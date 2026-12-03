@@ -1,5 +1,5 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
-import { AppShell } from './components/AppShell'
+import { AppShell } from './components/shell/AppShell'
 import { sections } from './components/sections'
 import { Spinner } from './components/Spinner'
 import { useMe } from './lib/auth'

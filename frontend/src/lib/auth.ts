@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 import { api, ApiError } from './api'
 
 export type Me = { id: string; email: string; timezone: string }
@@ -27,8 +28,10 @@ export function useRequestLink() {
   })
 }
 
+/** Signs out and goes to the sign-in page. Every Sign out button uses this. */
 export function useSignOut() {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   return useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
     onSuccess: () => {
@@ -37,6 +40,7 @@ export function useSignOut() {
       // everything else that belonged to the user.
       qc.setQueryData(meKey, null)
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] })
+      navigate('/login', { replace: true })
     },
   })
 }
