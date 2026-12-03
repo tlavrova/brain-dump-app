@@ -12,8 +12,8 @@ and only allowlisted emails can sign in.
 | Milestone | Scope | State |
 |---|---|---|
 | [M0](https://github.com/tlavrova/brain-dump-app/issues/1) | Skeleton, CI, email sign-in, empty app | ✅ |
-| [M1](https://github.com/tlavrova/brain-dump-app/issues/2) | Capture and Inbox | ⏳ |
-| [M2](https://github.com/tlavrova/brain-dump-app/issues/3) | AI organize pipeline | |
+| [M1](https://github.com/tlavrova/brain-dump-app/issues/2) | Capture and Inbox | ✅ |
+| [M2](https://github.com/tlavrova/brain-dump-app/issues/3) | AI organize pipeline | ⏳ |
 | [M3](https://github.com/tlavrova/brain-dump-app/issues/4) | Views and search | |
 | [M4](https://github.com/tlavrova/brain-dump-app/issues/5) | Daily briefing and weekly summary | |
 | [M5](https://github.com/tlavrova/brain-dump-app/issues/6) | PWA and home-cluster deploy | |

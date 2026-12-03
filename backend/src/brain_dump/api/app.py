@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
+from brain_dump.api import items as items_api
 from brain_dump.api.routes import router
 from brain_dump.config import Settings, get_settings
 from brain_dump.db import make_engine, make_sessionmaker
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.mailer = mailer or make_mailer(settings)
     app.add_middleware(SecurityMiddleware)
     app.include_router(router)
+    app.include_router(items_api.router)
     if settings.static_dir:
         _mount_frontend(app, settings.static_dir)
     return app
