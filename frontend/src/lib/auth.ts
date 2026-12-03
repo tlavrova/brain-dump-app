@@ -1,0 +1,39 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError } from './api'
+
+export type Me = { id: string; email: string; timezone: string }
+
+export const meKey = ['me'] as const
+
+/** The signed-in user, or null when not signed in. */
+export function useMe() {
+  return useQuery({
+    queryKey: meKey,
+    queryFn: async (): Promise<Me | null> => {
+      try {
+        return await api<Me>('/me')
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null
+        throw e
+      }
+    },
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useRequestLink() {
+  return useMutation({
+    mutationFn: (email: string) => api('/auth/login', { method: 'POST', body: { email } }),
+  })
+}
+
+export function useSignOut() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api('/auth/logout', { method: 'POST' }),
+    onSuccess: () => {
+      qc.clear()
+      qc.setQueryData(meKey, null)
+    },
+  })
+}
