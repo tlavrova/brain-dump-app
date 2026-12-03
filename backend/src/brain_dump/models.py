@@ -78,4 +78,7 @@ class Item(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
-    __table_args__ = (Index("ix_items_user_status_created", "user_id", "status", "created_at"),)
+    __table_args__ = (
+        Index("ix_items_user_status_created", "user_id", "status", "created_at"),
+        Index("ix_items_user_status_done", "user_id", "status", "done_at"),  # the Done list
+    )

@@ -13,7 +13,7 @@ import { itemsKey, optimistic, placeItem, prepend, restore, type Pages } from '.
 
 const PAGE = 50
 
-/** Items with this status, newest first, 50 at a time. */
+/** Open: newest captured first. Done: most recently done first. 50 at a time. */
 export function useItems(status: ItemStatus) {
   return useInfiniteQuery({
     queryKey: itemsKey(status),
@@ -21,7 +21,10 @@ export function useItems(status: ItemStatus) {
     initialPageParam: null as Cursor,
     getNextPageParam: (last): Cursor => {
       const end = last[last.length - 1]
-      return last.length === PAGE && end ? { before: end.created_at, before_id: end.id } : null
+      if (last.length < PAGE || !end) return null
+      // Continue from the time the list is sorted by.
+      const before = status === 'done' ? (end.done_at ?? end.created_at) : end.created_at
+      return { before, before_id: end.id }
     },
   })
 }

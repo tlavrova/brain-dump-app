@@ -86,6 +86,42 @@ describe('Inbox', () => {
   })
 })
 
+describe('Done list', () => {
+  it('shows the most recently done first', async () => {
+    fakeApi({
+      items: [
+        makeItem('done long ago', { status: 'done', done_at: '2026-12-01T09:00:00Z' }),
+        makeItem('done just now', { status: 'done', done_at: '2026-12-03T09:00:00Z' }),
+      ],
+    })
+    await renderInbox()
+    await userEvent.click(screen.getByRole('tab', { name: 'Done' }))
+    await screen.findByText('done just now')
+    const texts = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(texts[0]).toContain('done just now')
+    expect(texts[1]).toContain('done long ago')
+  })
+
+  it('"Show more" continues from the done time', async () => {
+    const items = Array.from({ length: 51 }, (_, n) =>
+      makeItem(`done ${n}`, {
+        status: 'done',
+        created_at: '2026-11-01T09:00:00Z',
+        done_at: new Date(Date.parse('2026-12-03T09:00:00Z') - n * 60_000).toISOString(),
+      }),
+    )
+    const fake = fakeApi({ items })
+    await renderInbox()
+    await userEvent.click(screen.getByRole('tab', { name: 'Done' }))
+    await screen.findByText('done 49')
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(await screen.findByText('done 50')).toBeInTheDocument()
+    const next = fake.sent('GET', '/api/items').pop()!
+    // done 49 was done 49 minutes before 09:00, i.e. at 08:11.
+    expect(next.url).toContain('before=2026-12-03T08%3A11%3A00.000Z')
+  })
+})
+
 describe('Inbox when the server says no', () => {
   it('a failed delete brings the item back', async () => {
     const fake = fakeApi({ items: [makeItem('keep me')] })
