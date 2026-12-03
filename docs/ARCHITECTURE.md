@@ -119,9 +119,27 @@ Not in the MVP: voice, semantic search, integrations, agents, sharing, native ap
 - Per-user data isolation is enforced in the service layer and tested.
 - No secrets in the repo (gitleaks in pre-commit and CI). The repo is public.
 
-## Open questions
+## Decisions
 
-1. Backend: Python + FastAPI (recommended) or Next.js end to end?
-2. Who is it for: only you (simpler, private), or anyone who signs up?
-3. Where does it run: your home cluster, or a hosted platform (Fly.io, Railway, Vercel)?
-4. License for the public repo: MIT, or none (all rights reserved)?
+1. **Backend: Python + FastAPI.** Next.js end to end was the alternative.
+2. **Built for many users, run for one.** Every row has a `user_id` and every query is
+   scoped to the signed-in user, with tests for it. Sign-up is closed: only emails on an
+   allowlist (`ALLOWED_EMAILS`) get a sign-in link. Opening it to others later means
+   changing a setting, not migrating data.
+3. **Hosting: GitHub Pages can only serve the frontend.** It hosts static files. The API,
+   the worker, Postgres and the LLM key need a server; an API key in browser code would
+   be public. Still open: where the backend runs (see below).
+4. **License: MIT.** The code is free and public; the data never is. Secrets live only in
+   environment variables or sealed secrets, never in the repo (gitleaks checks every
+   commit). Personal data stays in your own database.
+
+## Still open: where the backend runs
+
+| Option | Cost | Privacy | Notes |
+|---|---|---|---|
+| **Home cluster, private through Tailscale** (recommended) | Free | Best: only your devices can reach it | Serves the frontend too, same origin, no CORS. Same setup as the bot. |
+| GitHub Pages frontend + home-cluster API on the internet | Free | API is public, protected by login | Needs CORS and cross-site cookies; a bigger attack surface. |
+| Hosted (Fly.io, Railway, Render) | Free tiers are small and change often | API is public, protected by login | Nothing to run at home. |
+
+The LLM API is the one running cost in every option: pay per use, likely cents a day
+for one person.
