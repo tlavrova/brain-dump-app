@@ -150,4 +150,15 @@ describe('Capture and Inbox', () => {
     expect(next.url).toContain('before_id=seed-thought-49')
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
   })
+
+  it('two items can be edited at once, each with its own box', async () => {
+    fakeApi({ items: [makeItem('first'), makeItem('second')] })
+    renderAt('/')
+    await userEvent.click(await screen.findByText('first'))
+    await userEvent.click(screen.getByText('second'))
+    const boxes = screen.getAllByLabelText('Edit')
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0]!.id).not.toBe(boxes[1]!.id)
+    expect(boxes.map((b) => (b as HTMLTextAreaElement).value)).toEqual(['first', 'second'])
+  })
 })

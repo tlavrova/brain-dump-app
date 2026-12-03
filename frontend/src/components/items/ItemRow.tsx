@@ -1,39 +1,23 @@
-import { Check, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useDeleteItem, useUpdateItem, type Item } from '../../lib/items'
 import { timeAgo } from '../../lib/time'
-import { onEnter } from '../../lib/keys'
-import { useAutosize } from '../../lib/useAutosize'
-import { useFlash } from '../../lib/useFlash'
+import { DeleteButton } from './DeleteButton'
+import { DoneToggle } from './DoneToggle'
+import { EditText } from './EditText'
 
 /** One item: tick it done, tap the text to edit, delete with two taps. */
 export function ItemRow({ item }: { item: Item }) {
   const update = useUpdateItem()
   const remove = useDeleteItem()
   const [editing, setEditing] = useState(false)
-  // First tap on 🗑 shows "Delete?" for 3 seconds; a second tap deletes.
-  const [confirmDelete, askToConfirm] = useFlash(3000)
   const done = item.status === 'done'
 
   return (
     <li className="group flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white md:px-3 dark:hover:bg-ink-900">
-      <button
-        type="button"
-        onClick={() => update.mutate({ id: item.id, status: done ? 'open' : 'done' })}
-        aria-label={done ? 'Mark as not done' : 'Mark as done'}
-        aria-pressed={done}
-        className="-m-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full"
-      >
-        <span
-          className={`flex size-6 items-center justify-center rounded-full border-2 transition ${
-            done
-              ? 'border-brand-600 bg-brand-600 text-white'
-              : 'border-zinc-300 text-transparent hover:border-brand-500 dark:border-zinc-600'
-          }`}
-        >
-          <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
-        </span>
-      </button>
+      <DoneToggle
+        done={done}
+        onToggle={() => update.mutate({ id: item.id, status: done ? 'open' : 'done' })}
+      />
 
       <div className="min-w-0 flex-1 pt-1">
         {editing ? (
@@ -63,85 +47,7 @@ export function ItemRow({ item }: { item: Item }) {
         </p>
       </div>
 
-      {confirmDelete ? (
-        <button
-          type="button"
-          onClick={() => remove.mutate(item.id)}
-          className="h-9 shrink-0 rounded-lg bg-red-600 px-3 text-sm font-medium text-white hover:bg-red-700"
-        >
-          Delete?
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={askToConfirm}
-          aria-label="Delete"
-          className="-m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-red-600 md:text-zinc-300 md:group-hover:text-zinc-400 dark:text-zinc-500 dark:hover:bg-ink-800 md:dark:text-zinc-600"
-        >
-          <Trash2 className="size-[18px]" aria-hidden="true" />
-        </button>
-      )}
+      <DeleteButton onDelete={() => remove.mutate(item.id)} />
     </li>
-  )
-}
-
-function EditText({
-  initial,
-  onSave,
-  onCancel,
-}: {
-  initial: string
-  onSave: (text: string) => void
-  onCancel: () => void
-}) {
-  const [text, setText] = useState(initial)
-  const ref = useRef<HTMLTextAreaElement>(null)
-  useAutosize(ref, text)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.focus()
-    el.setSelectionRange(el.value.length, el.value.length)
-  }, [])
-
-  function save() {
-    const value = text.trim()
-    if (value) onSave(value)
-    else onCancel()
-  }
-
-  return (
-    <div>
-      <label className="sr-only" htmlFor="edit-item">
-        Edit
-      </label>
-      <textarea
-        id="edit-item"
-        ref={ref}
-        rows={1}
-        value={text}
-        maxLength={10_000}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={onEnter(save, { onEscape: onCancel })}
-        className="block w-full resize-none rounded-lg border border-brand-500 bg-white px-2 py-1 text-[15px] leading-6 outline-none ring-4 ring-brand-500/15 -mx-2 -my-1 dark:bg-ink-900"
-      />
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          onClick={save}
-          className="h-9 rounded-lg bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700"
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-9 rounded-lg px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-ink-800"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
   )
 }
