@@ -3,9 +3,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from brain_dump.auth.users import get_or_create_user
 from brain_dump.captures import capture
-from brain_dump.models import Capture, CaptureStatus, Item, ItemKind, ItemStatus
+from brain_dump.models import Capture, CaptureStatus, Item, ItemKind, ItemStatus, User
 from brain_dump.text import MAX_TEXT, InvalidText
 
 
@@ -37,9 +36,8 @@ async def test_api_refuses_empty_or_too_long(
         assert r.json()["detail"] == reason
 
 
-async def test_the_rules_hold_without_the_api_too(db: AsyncSession) -> None:
+async def test_the_rules_hold_without_the_api_too(db: AsyncSession, user: User) -> None:
     """The AI pipeline and agents call capture() directly, not through the API."""
-    user = await get_or_create_user(db, "me@example.com")
     with pytest.raises(InvalidText, match="longer than"):
         await capture(db, user, "x" * (MAX_TEXT + 1))
     with pytest.raises(InvalidText, match="empty"):
