@@ -1,4 +1,4 @@
-"""Captures and items: the domain functions the API (and later agents) call.
+"""Items: what comes out of a capture. The functions the API (and later agents) call.
 
 Every function takes the user and only ever touches that user's rows. Another
 user's item is treated exactly like one that does not exist.
@@ -6,47 +6,20 @@ user's item is treated exactly like one that does not exist.
 
 import uuid
 from datetime import datetime
-from typing import Literal
 
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from brain_dump.db import utcnow
-from brain_dump.models import Capture, Item, User
-
-MAX_TEXT = 10_000
-Status = Literal["open", "done"]
-
-
-class EmptyText(ValueError):
-    pass
-
-
-def clean_text(text: str) -> str:
-    text = text.strip()
-    if not text:
-        raise EmptyText("Text is empty")
-    return text
-
-
-async def capture(db: AsyncSession, user: User, text: str, source: str = "web") -> Item:
-    """Save a thought as written, and the item made from it. M2 replaces "one item, as is"
-    with the AI pipeline; the capture itself never changes."""
-    text = clean_text(text)
-    cap = Capture(user_id=user.id, text=text, source=source)
-    db.add(cap)
-    await db.flush()
-    item = Item(user_id=user.id, capture_id=cap.id, text=text)
-    db.add(item)
-    await db.commit()
-    return item
+from brain_dump.models import Capture, Item, ItemStatus, User
+from brain_dump.text import clean_text
 
 
 async def list_items(
     db: AsyncSession,
     user: User,
-    status: Status = "open",
+    status: ItemStatus = ItemStatus.OPEN,
     before: datetime | None = None,
     before_id: uuid.UUID | None = None,
     limit: int = 50,
@@ -67,9 +40,9 @@ async def list_items(
     return list((await db.scalars(query)).all())
 
 
-def sort_time(status: Status) -> InstrumentedAttribute[datetime | None]:
+def sort_time(status: ItemStatus) -> InstrumentedAttribute[datetime | None]:
     """The time a list is sorted by: when it was done for Done, when captured for Open."""
-    return Item.done_at if status == "done" else Item.created_at
+    return Item.done_at if status == ItemStatus.DONE else Item.created_at
 
 
 async def get_item(db: AsyncSession, user: User, item_id: uuid.UUID) -> Item | None:
@@ -82,8 +55,9 @@ async def update_item(
     item_id: uuid.UUID,
     *,
     text: str | None = None,
-    status: Status | None = None,
+    status: ItemStatus | None = None,
 ) -> Item | None:
+    """Change the text and/or status. Raises InvalidText. None if there is no such item."""
     item = await get_item(db, user, item_id)
     if item is None:
         return None
@@ -91,7 +65,7 @@ async def update_item(
         item.text = clean_text(text)
     if status is not None and status != item.status:
         item.status = status
-        item.done_at = utcnow() if status == "done" else None
+        item.done_at = utcnow() if status == ItemStatus.DONE else None
     await db.commit()
     return item
 

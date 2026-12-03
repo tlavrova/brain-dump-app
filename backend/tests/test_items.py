@@ -6,7 +6,11 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from brain_dump.auth.users import get_or_create_user
+from brain_dump.captures import capture as capture_direct
+from brain_dump.items import update_item
 from brain_dump.models import Capture, Item
+from brain_dump.text import MAX_TEXT, InvalidText
 from tests.conftest import FakeMailer, capture, switch_user
 
 OTHER = "second@example.com"
@@ -25,27 +29,6 @@ async def texts(client: AsyncClient, **params: object) -> list[str]:
 async def test_needs_sign_in(client: AsyncClient) -> None:
     assert (await client.post("/api/captures", json={"text": "hi"})).status_code == 401
     assert (await client.get("/api/items")).status_code == 401
-
-
-# Capturing
-
-
-async def test_capture_keeps_text_and_makes_an_item(
-    signed_in: AsyncClient, db: AsyncSession
-) -> None:
-    item = await capture(signed_in, "  buy oat milk\nand bread  ")
-    assert item["text"] == "buy oat milk\nand bread"
-    assert item["status"] == "open" and item["kind"] == "note"
-    cap = await db.scalar(select(Capture))
-    stored = await db.scalar(select(Item))
-    assert cap is not None and stored is not None
-    assert cap.text == "buy oat milk\nand bread" and cap.status == "new"
-    assert stored.capture_id == cap.id
-
-
-@pytest.mark.parametrize("text", ["", "   \n  ", "x" * 10_001])
-async def test_capture_refuses_empty_or_too_long(signed_in: AsyncClient, text: str) -> None:
-    assert (await signed_in.post("/api/captures", json={"text": text})).status_code == 422
 
 
 # Listing and paging
@@ -135,6 +118,13 @@ async def test_edit_text(signed_in: AsyncClient) -> None:
     r = await signed_in.patch(url, json={"text": "call mum on Sunday"})
     assert r.status_code == 200 and r.json()["text"] == "call mum on Sunday"
     assert (await signed_in.patch(url, json={"text": "  "})).status_code == 422
+
+
+async def test_edit_rules_hold_without_the_api_too(db: AsyncSession) -> None:
+    user = await get_or_create_user(db, "me@example.com")
+    item = await capture_direct(db, user, "short")
+    with pytest.raises(InvalidText, match="longer than"):
+        await update_item(db, user, item.id, text="x" * (MAX_TEXT + 1))
 
 
 async def test_empty_patch_changes_nothing(signed_in: AsyncClient) -> None:

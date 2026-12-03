@@ -7,12 +7,15 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from brain_dump import items
+from brain_dump import captures, items
 from brain_dump.api.deps import CurrentUser, DbDep
+from brain_dump.models import ItemStatus
+from brain_dump.text import MAX_TEXT, InvalidText
 
 router = APIRouter(prefix="/api")
 
-TextField = Annotated[str, Field(min_length=1, max_length=items.MAX_TEXT)]
+# Checked here for a quick answer and the API docs; text.clean_text is the real rule.
+TextField = Annotated[str, Field(min_length=1, max_length=MAX_TEXT)]
 
 
 class CaptureIn(BaseModel):
@@ -21,7 +24,7 @@ class CaptureIn(BaseModel):
 
 class ItemPatch(BaseModel):
     text: TextField | None = None
-    status: items.Status | None = None
+    status: ItemStatus | None = None
 
 
 class ItemOut(BaseModel):
@@ -40,16 +43,16 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
 
 
-def _empty() -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Text is empty")
+def _invalid(e: InvalidText) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e))
 
 
 @router.post("/captures", status_code=status.HTTP_201_CREATED)
 async def create_capture(body: CaptureIn, user: CurrentUser, db: DbDep) -> ItemOut:
     try:
-        item = await items.capture(db, user, body.text)
-    except items.EmptyText:
-        raise _empty() from None
+        item = await captures.capture(db, user, body.text)
+    except InvalidText as e:
+        raise _invalid(e) from None
     return ItemOut.model_validate(item)
 
 
@@ -57,7 +60,7 @@ async def create_capture(body: CaptureIn, user: CurrentUser, db: DbDep) -> ItemO
 async def list_items(
     user: CurrentUser,
     db: DbDep,
-    status: items.Status = "open",
+    status: ItemStatus = ItemStatus.OPEN,
     before: datetime | None = None,
     before_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
@@ -72,8 +75,8 @@ async def list_items(
 async def update_item(item_id: uuid.UUID, body: ItemPatch, user: CurrentUser, db: DbDep) -> ItemOut:
     try:
         item = await items.update_item(db, user, item_id, text=body.text, status=body.status)
-    except items.EmptyText:
-        raise _empty() from None
+    except InvalidText as e:
+        raise _invalid(e) from None
     if item is None:
         raise _not_found()
     return ItemOut.model_validate(item)
