@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { App } from '../App'
 
@@ -12,4 +12,11 @@ export function renderAt(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+/** Open the app on the Inbox and wait until it is shown. */
+export async function renderInbox() {
+  const view = renderAt('/')
+  await screen.findByRole('heading', { name: 'Inbox' })
+  return view
 }

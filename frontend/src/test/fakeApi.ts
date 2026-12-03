@@ -1,9 +1,17 @@
 import { vi } from 'vitest'
 import type { Item } from '../lib/items'
 
-/** An in-memory stand-in for the backend, installed as window.fetch. */
+type Call = { method: string; url: string; body?: unknown }
+/** Changes the answer to one request: gets the normal answer lazily, returns what to send. */
+type Hook = { method: string; path: string; run: (answer: () => Promise<Response>) => Promise<Response> }
+
+/**
+ * An in-memory stand-in for the backend, installed as window.fetch.
+ * The helpers bend the next matching request: hold it, fail it, or change its answer.
+ */
 export function fakeApi({ signedIn = true, items = [] as Item[] } = {}) {
-  const state = { signedIn, items: [...items], calls: [] as { method: string; url: string; body?: unknown }[] }
+  const state = { signedIn, items: [...items], calls: [] as Call[] }
+  const hooks: Hook[] = []
   let clock = Date.parse('2026-12-03T10:00:00Z')
   const json = (body: unknown, status = 200) =>
     new Response(status === 204 ? null : JSON.stringify(body), {
@@ -16,6 +24,14 @@ export function fakeApi({ signedIn = true, items = [] as Item[] } = {}) {
     const method = init.method ?? 'GET'
     const body = init.body ? JSON.parse(String(init.body)) : undefined
     state.calls.push({ method, url: url.pathname + url.search, body })
+    const answer = () => handle(url, method, body)
+    const at = hooks.findIndex((h) => h.method === method && url.pathname.startsWith(h.path))
+    if (at === -1) return answer()
+    const [hook] = hooks.splice(at, 1)
+    return hook!.run(answer)
+  })
+
+  async function handle(url: URL, method: string, body: unknown): Promise<Response> {
     const path = url.pathname
 
     if (path === '/api/me') {
@@ -63,8 +79,41 @@ export function fakeApi({ signedIn = true, items = [] as Item[] } = {}) {
       return json(null, 204)
     }
     return json({ detail: 'Not Found' }, 404)
-  })
-  return { state, fetch }
+  }
+
+  return {
+    state,
+    fetch,
+    /** Requests sent with this method to this path (query string ignored). */
+    sent: (method: string, path: string) =>
+      state.calls.filter((c) => c.method === method && c.url.split('?')[0] === path),
+    /** Hold the next matching request until release() is called, like a slow network. */
+    holdNext(method: string, path: string): () => void {
+      let release!: () => void
+      const held = new Promise<void>((r) => (release = r))
+      hooks.push({
+        method,
+        path,
+        run: async (answer) => {
+          await held
+          return answer()
+        },
+      })
+      return release
+    },
+    /** The next matching request fails with this status; nothing changes on the "server". */
+    failNext(method: string, path: string, status = 500) {
+      hooks.push({ method, path, run: async () => json({ detail: 'Server error' }, status) })
+    },
+    /** The next matching request gets a changed answer. */
+    changeNext(method: string, path: string, change: (body: Record<string, unknown>) => unknown) {
+      hooks.push({
+        method,
+        path,
+        run: async (answer) => json(change(await (await answer()).json())),
+      })
+    },
+  }
 }
 
 export function makeItem(text: string, extra: Partial<Item> = {}): Item {

@@ -16,7 +16,8 @@ export function timeAgo(iso: string, now = Date.now()): string {
   }
   const date = new Date(iso)
   const sameYear = date.getFullYear() === new Date(now).getFullYear()
-  return date.toLocaleDateString('en', {
+  // Day first ("3 Dec"), as in most of the world.
+  return date.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),
