@@ -161,4 +161,18 @@ describe('Capture and Inbox', () => {
     expect(boxes[0]!.id).not.toBe(boxes[1]!.id)
     expect(boxes.map((b) => (b as HTMLTextAreaElement).value)).toEqual(['first', 'second'])
   })
+
+  it("shows the server's version after an edit", async () => {
+    const { fetch } = fakeApi({ items: [makeItem('draft')] })
+    renderAt('/')
+    await userEvent.click(await screen.findByText('draft'))
+    const real = fetch.getMockImplementation()!
+    fetch.mockImplementationOnce(async (input, init) => {
+      const res = await real(input, init)
+      const saved = await res.json()
+      return new Response(JSON.stringify({ ...saved, text: 'as the server stored it' }), { status: 200 })
+    })
+    await userEvent.type(screen.getByLabelText('Edit'), ' edited{Enter}')
+    expect(await screen.findByText('as the server stored it')).toBeInTheDocument()
+  })
 })
