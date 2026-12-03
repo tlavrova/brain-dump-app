@@ -68,9 +68,7 @@ describe('Inbox', () => {
   })
 
   it('"Show more" loads the next 50, continuing after the last item shown', async () => {
-    const items = Array.from({ length: 55 }, (_, n) =>
-      makeItem(`thought ${n}`, { created_at: '2026-12-03T09:00:00Z' }),
-    )
+    const items = Array.from({ length: 55 }, (_, n) => makeItem(`thought ${n}`))
     const fake = fakeApi({ items })
     await renderInbox()
     await screen.findByText('thought 49')
@@ -80,8 +78,9 @@ describe('Inbox', () => {
     expect(await screen.findByText('thought 54')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(55)
     const next = fake.sent('GET', '/api/items').pop()!
-    expect(next.url).toContain('before=2026-12-03T09%3A00%3A00Z')
-    expect(next.url).toContain('before_id=seed-thought-49')
+    const params = new URL(next.url, 'http://test').searchParams
+    expect(params.get('before')).toBe(items[49]!.created_at)
+    expect(params.get('before_id')).toBe(items[49]!.id)
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
   })
 })

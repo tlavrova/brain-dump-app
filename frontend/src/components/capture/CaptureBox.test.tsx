@@ -51,7 +51,11 @@ describe('Capture box', () => {
 
     await userEvent.type(box(), '{Enter}')
     await screen.findByText('second')
-    expect(fake.state.items.map((i) => i.text)).toEqual(['second', 'first'])
+    expect(fake.state.items.map((i) => i.text)).toEqual(['first', 'second'])
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('second'),
+      expect.stringContaining('first'),
+    ])
   })
 
   it('puts the text back when saving fails', async () => {
