@@ -17,9 +17,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from brain_dump.api.app import create_app
+from brain_dump.auth.users import get_or_create_user
 from brain_dump.config import Settings, get_settings
 from brain_dump.db import Base, make_engine, make_sessionmaker
 from brain_dump.mailer import Mail
+from brain_dump.models import User
 
 BACKEND = Path(__file__).resolve().parents[1]
 ALLOWED = "me@example.com"
@@ -121,7 +123,14 @@ async def signed_in(client: AsyncClient, mailer: FakeMailer) -> AsyncClient:
     return client
 
 
-async def capture(client: AsyncClient, text: str) -> dict:
+async def post_capture(client: AsyncClient, text: str) -> dict:
+    """Capture through the API; returns the item as JSON."""
     r = await client.post("/api/captures", json={"text": text})
     assert r.status_code == 201, r.text
     return r.json()
+
+
+@pytest.fixture
+async def user(db: AsyncSession) -> User:
+    """The ALLOWED user, for tests that call the domain functions without the API."""
+    return await get_or_create_user(db, ALLOWED)
