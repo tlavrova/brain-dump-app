@@ -1,60 +1,25 @@
 import { ArrowUp } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useRef } from 'react'
 import { useLocation } from 'react-router'
-import { useCapture } from '../../lib/items'
-import { useAutosize } from '../../lib/useAutosize'
 import { useKeyboardInset } from '../../lib/useKeyboardInset'
-import { shortcutLabel, useCommandK } from '../../lib/useShortcut'
-
+import { CaptureStatus } from './CaptureStatus'
+import { useCaptureForm } from './useCaptureForm'
 
 /**
  * The one place to dump a thought, on every page.
  * Desktop: at the top of the page. Phone: above the tab bar, and above the keyboard
- * while typing. Enter saves, Shift+Enter starts a new line, ⌘K focuses it from anywhere.
+ * while typing. Behaviour lives in useCaptureForm; this file is the layout.
  */
 export function CaptureBox() {
-  const [text, setText] = useState('')
-  const [saved, setSaved] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
-  const capture = useCapture()
-  const onInbox = useLocation().pathname === '/'
+  const form = useCaptureForm(ref)
   const keyboard = useKeyboardInset()
-  useAutosize(ref, text)
-  useCommandK(useCallback(() => ref.current?.focus(), []))
-
-  useEffect(() => {
-    if (!saved) return
-    const t = setTimeout(() => setSaved(false), 2500)
-    return () => clearTimeout(t)
-  }, [saved])
-
-  function save(e?: FormEvent) {
-    e?.preventDefault()
-    const value = text.trim()
-    if (!value) return
-    // Clear at once, so the next thought can be typed straight away. Clearing only
-    // after the server answered would wipe whatever was typed in the meantime.
-    setText('')
-    capture.mutate(value, {
-      onSuccess: () => setSaved(true),
-      // Put the text back, unless something new has been typed since.
-      onError: () => setText((current) => current || value),
-    })
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    // isComposing: Enter that confirms an input-method word (e.g. Japanese) must not send.
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault()
-      save()
-    } else if (e.key === 'Escape') {
-      ref.current?.blur()
-    }
-  }
+  // On the Inbox the new item appears right below, so no need to say "Saved".
+  const onInbox = useLocation().pathname === '/'
 
   return (
     <form
-      onSubmit={save}
+      onSubmit={form.save}
       style={keyboard > 0 ? { bottom: keyboard } : undefined}
       className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-zinc-200/80 bg-paper/95 px-3 py-2 backdrop-blur md:static md:z-auto md:mb-8 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none dark:border-ink-700 dark:bg-ink-950/95 md:dark:bg-transparent"
     >
@@ -66,9 +31,9 @@ export function CaptureBox() {
           id="capture"
           ref={ref}
           rows={1}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
+          value={form.text}
+          onChange={(e) => form.setText(e.target.value)}
+          onKeyDown={form.onKeyDown}
           maxLength={10_000}
           placeholder="What's on your mind?"
           enterKeyHint="send"
@@ -76,32 +41,14 @@ export function CaptureBox() {
         />
         <button
           type="submit"
-          disabled={!text.trim()}
+          disabled={!form.canSave}
           aria-label="Save"
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-700 active:scale-95 disabled:bg-zinc-200 disabled:text-zinc-400 dark:disabled:bg-ink-800 dark:disabled:text-zinc-500"
         >
           <ArrowUp className="size-5" aria-hidden="true" />
         </button>
       </div>
-      {/* Phone: no empty line under the box; the hint is for keyboards only. */}
-      <p
-        aria-live="polite"
-        className={`mt-1.5 min-h-5 px-1 text-xs text-zinc-500 dark:text-zinc-400 ${
-          capture.isError || (saved && !onInbox) ? '' : 'max-md:mt-0 max-md:min-h-0'
-        }`}
-      >
-        {capture.isError ? (
-          <span className="text-red-600 dark:text-red-400">
-            Couldn't save. Your text is still here; try again.
-          </span>
-        ) : saved && !onInbox ? (
-          <span className="text-brand-600 dark:text-brand-400">Saved to Inbox</span>
-        ) : (
-          <span className="hidden md:inline">
-            Enter to save · Shift+Enter for a new line · {shortcutLabel} from anywhere
-          </span>
-        )}
-      </p>
+      <CaptureStatus failed={form.failed} saved={form.saved && !onInbox} />
     </form>
   )
 }

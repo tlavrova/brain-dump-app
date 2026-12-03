@@ -1,22 +1,19 @@
 import { Check, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDeleteItem, useUpdateItem, type Item } from '../../lib/items'
 import { timeAgo } from '../../lib/time'
+import { onEnter } from '../../lib/keys'
 import { useAutosize } from '../../lib/useAutosize'
+import { useFlash } from '../../lib/useFlash'
 
 /** One item: tick it done, tap the text to edit, delete with two taps. */
 export function ItemRow({ item }: { item: Item }) {
   const update = useUpdateItem()
   const remove = useDeleteItem()
   const [editing, setEditing] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  // First tap on 🗑 shows "Delete?" for 3 seconds; a second tap deletes.
+  const [confirmDelete, askToConfirm] = useFlash(3000)
   const done = item.status === 'done'
-
-  useEffect(() => {
-    if (!confirmDelete) return
-    const t = setTimeout(() => setConfirmDelete(false), 3000)
-    return () => clearTimeout(t)
-  }, [confirmDelete])
 
   return (
     <li className="group flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white md:px-3 dark:hover:bg-ink-900">
@@ -77,7 +74,7 @@ export function ItemRow({ item }: { item: Item }) {
       ) : (
         <button
           type="button"
-          onClick={() => setConfirmDelete(true)}
+          onClick={askToConfirm}
           aria-label="Delete"
           className="-m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-red-600 md:text-zinc-300 md:group-hover:text-zinc-400 dark:text-zinc-500 dark:hover:bg-ink-800 md:dark:text-zinc-600"
         >
@@ -114,16 +111,6 @@ function EditText({
     else onCancel()
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault()
-      save()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      onCancel()
-    }
-  }
-
   return (
     <div>
       <label className="sr-only" htmlFor="edit-item">
@@ -136,7 +123,7 @@ function EditText({
         value={text}
         maxLength={10_000}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={onKeyDown}
+        onKeyDown={onEnter(save, { onEscape: onCancel })}
         className="block w-full resize-none rounded-lg border border-brand-500 bg-white px-2 py-1 text-[15px] leading-6 outline-none ring-4 ring-brand-500/15 -mx-2 -my-1 dark:bg-ink-900"
       />
       <div className="mt-2 flex gap-2">
