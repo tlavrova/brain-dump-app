@@ -63,6 +63,9 @@ export function fakeApi({ signedIn = true, items = [] as Item[] } = {}) {
       const status = url.searchParams.get('status') ?? 'open'
       const limit = Number(url.searchParams.get('limit') ?? 50)
       let list = state.items.filter((i) => i.status === status)
+      if (status === 'done') {
+        list = [...list].sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))
+      }
       const after = url.searchParams.get('before_id')
       if (after) list = list.slice(list.findIndex((i) => i.id === after) + 1)
       return json(list.slice(0, limit))
@@ -71,7 +74,12 @@ export function fakeApi({ signedIn = true, items = [] as Item[] } = {}) {
     const item = match && state.items.find((i) => i.id === match[1])
     if (match && !item) return json({ detail: 'Item not found' }, 404)
     if (item && method === 'PATCH') {
-      Object.assign(item, body)
+      const change = body as Partial<Item>
+      if (change.status && change.status !== item.status) {
+        clock += 1000
+        item.done_at = change.status === 'done' ? new Date(clock).toISOString() : null
+      }
+      Object.assign(item, change)
       return json(item)
     }
     if (item && method === 'DELETE') {

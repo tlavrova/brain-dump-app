@@ -82,16 +82,41 @@ async def test_paging_never_skips_items_saved_at_the_same_moment(
     assert sorted(seen) == ["same moment 0", "same moment 1", "same moment 2"]
 
 
-async def test_done_list_pages_too(signed_in: AsyncClient) -> None:
-    for n in range(3):
-        item = await capture(signed_in, f"done {n}")
-        await signed_in.patch(f"/api/items/{item['id']}", json={"status": "done"})
+async def test_done_list_is_most_recently_done_first_and_pages(signed_in: AsyncClient) -> None:
+    ids = {}
+    for name in ["captured first", "captured second", "captured third"]:
+        ids[name] = (await capture(signed_in, name))["id"]
+    # Done in a different order than captured.
+    for name in ["captured second", "captured third", "captured first"]:
+        await signed_in.patch(f"/api/items/{ids[name]}", json={"status": "done"})
+
     page1 = (await signed_in.get("/api/items", params={"status": "done", "limit": 2})).json()
+    assert [i["text"] for i in page1] == ["captured first", "captured third"]
     last = page1[-1]
     rest = await texts(
-        signed_in, status="done", limit=2, before=last["created_at"], before_id=last["id"]
+        signed_in, status="done", limit=2, before=last["done_at"], before_id=last["id"]
     )
-    assert [i["text"] for i in page1] + rest == ["done 2", "done 1", "done 0"]
+    assert rest == ["captured second"]
+
+
+async def test_done_list_never_skips_items_done_at_the_same_moment(
+    signed_in: AsyncClient, db: AsyncSession
+) -> None:
+    for n in range(3):
+        item = await capture(signed_in, f"done together {n}")
+        await signed_in.patch(f"/api/items/{item['id']}", json={"status": "done"})
+    await db.execute(update(Item).values(done_at=datetime(2026, 12, 3, 10, 0, tzinfo=UTC)))
+    await db.commit()
+
+    seen: list[str] = []
+    params: dict[str, object] = {"status": "done", "limit": 1}
+    for _ in range(4):
+        page = (await signed_in.get("/api/items", params=params)).json()
+        if not page:
+            break
+        seen += [i["text"] for i in page]
+        params = {**params, "before": page[-1]["done_at"], "before_id": page[-1]["id"]}
+    assert sorted(seen) == ["done together 0", "done together 1", "done together 2"]
 
 
 @pytest.mark.parametrize(

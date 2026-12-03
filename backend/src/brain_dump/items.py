@@ -10,6 +10,7 @@ from typing import Literal
 
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from brain_dump.db import utcnow
 from brain_dump.models import Capture, Item, User
@@ -50,23 +51,25 @@ async def list_items(
     before_id: uuid.UUID | None = None,
     limit: int = 50,
 ) -> list[Item]:
-    """Newest first. For the next page pass the last item's created_at and id.
+    """Open: newest captured first. Done: most recently done first.
 
-    Paging on (created_at, id), not created_at alone, so two items saved in the same
-    microsecond are never skipped at a page boundary.
+    For the next page pass the last item's sort time (created_at, or done_at for Done)
+    and its id. Paging on (time, id), not time alone, so two items with the same time
+    are never skipped at a page boundary.
     """
+    when = sort_time(status)
     query = select(Item).where(Item.user_id == user.id, Item.status == status)
     if before is not None and before_id is not None:
-        query = query.where(
-            or_(
-                Item.created_at < before,
-                and_(Item.created_at == before, Item.id < before_id),
-            )
-        )
+        query = query.where(or_(when < before, and_(when == before, Item.id < before_id)))
     elif before is not None:
-        query = query.where(Item.created_at < before)
-    query = query.order_by(Item.created_at.desc(), Item.id.desc()).limit(limit)
+        query = query.where(when < before)
+    query = query.order_by(when.desc(), Item.id.desc()).limit(limit)
     return list((await db.scalars(query)).all())
+
+
+def sort_time(status: Status) -> InstrumentedAttribute[datetime | None]:
+    """The time a list is sorted by: when it was done for Done, when captured for Open."""
+    return Item.done_at if status == "done" else Item.created_at
 
 
 async def get_item(db: AsyncSession, user: User, item_id: uuid.UUID) -> Item | None:
