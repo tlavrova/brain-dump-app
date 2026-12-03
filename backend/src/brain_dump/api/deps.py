@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Cookie, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from brain_dump.auth.service import user_for_session
+from brain_dump.auth.sessions import user_for_session
 from brain_dump.config import Settings
 from brain_dump.mailer import Mailer
 from brain_dump.models import User

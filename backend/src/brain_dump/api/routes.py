@@ -14,7 +14,7 @@ from brain_dump.api.deps import (
     SessionCookie,
     SettingsDep,
 )
-from brain_dump.auth import service
+from brain_dump.auth import login, sessions
 
 router = APIRouter(prefix="/api")
 
@@ -40,15 +40,17 @@ async def health(db: DbDep) -> dict[str, str]:
 
 
 @router.post("/auth/login", status_code=status.HTTP_202_ACCEPTED)
-async def login(body: LoginRequest, db: DbDep, settings: SettingsDep, mailer: MailerDep) -> dict:
-    await service.request_login(db, settings, mailer, str(body.email))
+async def request_link(
+    body: LoginRequest, db: DbDep, settings: SettingsDep, mailer: MailerDep
+) -> dict:
+    await login.request_login(db, settings, mailer, str(body.email))
     # Same answer whether or not the address is allowed.
     return {"ok": True}
 
 
 @router.post("/auth/verify")
 async def verify(body: VerifyRequest, response: Response, db: DbDep, settings: SettingsDep) -> Me:
-    new = await service.verify_login(db, settings, body.token)
+    new = await login.verify_login(db, settings, body.token)
     if new is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This link is invalid or expired")
     response.set_cookie(
@@ -66,7 +68,7 @@ async def verify(body: VerifyRequest, response: Response, db: DbDep, settings: S
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(response: Response, db: DbDep, token: SessionCookie = None) -> None:
     if token:
-        await service.end_session(db, token)
+        await sessions.end_session(db, token)
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
