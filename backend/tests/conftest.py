@@ -106,3 +106,22 @@ async def sign_in(client: AsyncClient, mailer: FakeMailer, email: str = ALLOWED)
     assert r.status_code == 202
     r = await client.post("/api/auth/verify", json={"token": mailer.last_token()})
     assert r.status_code == 200, r.text
+
+
+async def switch_user(client: AsyncClient, mailer: FakeMailer, email: str = ALLOWED) -> None:
+    """Sign the client out locally and in as someone else."""
+    client.cookies.clear()
+    await sign_in(client, mailer, email=email)
+
+
+@pytest.fixture
+async def signed_in(client: AsyncClient, mailer: FakeMailer) -> AsyncClient:
+    """A client already signed in as ALLOWED."""
+    await sign_in(client, mailer)
+    return client
+
+
+async def capture(client: AsyncClient, text: str) -> dict:
+    r = await client.post("/api/captures", json={"text": text})
+    assert r.status_code == 201, r.text
+    return r.json()

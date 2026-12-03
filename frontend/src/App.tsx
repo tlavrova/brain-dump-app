@@ -3,6 +3,7 @@ import { AppShell } from './components/shell/AppShell'
 import { sections } from './components/sections'
 import { Spinner } from './components/Spinner'
 import { useMe } from './lib/auth'
+import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { SectionPage } from './pages/SectionPage'
 import { VerifyPage } from './pages/VerifyPage'
@@ -30,9 +31,12 @@ export function App() {
       </Route>
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          {sections.map((s) => (
-            <Route key={s.path} path={s.path} element={<SectionPage section={s} />} />
-          ))}
+          <Route path="/" element={<InboxPage />} />
+          {sections
+            .filter((s) => s.path !== '/')
+            .map((s) => (
+              <Route key={s.path} path={s.path} element={<SectionPage section={s} />} />
+            ))}
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
